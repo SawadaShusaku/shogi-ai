@@ -356,6 +356,7 @@ export function getValidMovesForPiece(
       while (inBounds(nr, nc)) {
         const target = board[nr][nc];
         if (target.piece && target.owner === player) break;
+        if (target.piece === "king") break;
 
         const testBoard = cloneBoard(board);
         testBoard[pos.row][pos.col] = { piece: null, owner: null };
@@ -384,6 +385,7 @@ export function getValidMovesForPiece(
       if (!inBounds(nr, nc)) continue;
       const target = board[nr][nc];
       if (target.piece && target.owner === player) continue;
+      if (target.piece === "king") continue;
 
       const testBoard = cloneBoard(board);
       testBoard[pos.row][pos.col] = { piece: null, owner: null };
@@ -419,7 +421,8 @@ function hasPawnInColumn(board: Board, col: number, player: Player): boolean {
 export function getDropMoves(
   board: Board,
   player: Player,
-  hand: Hand
+  hand: Hand,
+  opponentHandForPawnMate: Hand = []
 ): { piece: PieceType; to: Position }[] {
   const uniquePieces = [...new Set(hand)];
   const results: { piece: PieceType; to: Position }[] = [];
@@ -438,16 +441,16 @@ export function getDropMoves(
           if (isInCheck(testBoard, player)) continue;
 
           const opponent: Player = player === "sente" ? "gote" : "sente";
-          if (isInCheck(testBoard, opponent) && isCheckmate(testBoard, opponent)) continue;
-        }
+          if (isInCheck(testBoard, opponent) && isCheckmate(testBoard, opponent, opponentHandForPawnMate)) continue;
+        } else {
+          if (piece === "lance") {
+            if ((player === "sente" && r === 0) || (player === "gote" && r === 8)) continue;
+          }
 
-        if (piece === "lance") {
-          if ((player === "sente" && r === 0) || (player === "gote" && r === 8)) continue;
-        }
-
-        if (piece === "knight") {
-          if (player === "sente" && r <= 1) continue;
-          if (player === "gote" && r >= 7) continue;
+          if (piece === "knight") {
+            if (player === "sente" && r <= 1) continue;
+            if (player === "gote" && r >= 7) continue;
+          }
         }
 
         const testBoard = cloneBoard(board);
@@ -465,7 +468,8 @@ export function getDropMoves(
 export function getAllLegalMoves(
   board: Board,
   player: Player,
-  hand: Hand
+  hand: Hand,
+  opponentHand: Hand = []
 ): Move[] {
   const moves: Move[] = [];
 
@@ -488,7 +492,7 @@ export function getAllLegalMoves(
     }
   }
 
-  const dropMoves = getDropMoves(board, player, hand);
+  const dropMoves = getDropMoves(board, player, hand, opponentHand);
   for (const dm of dropMoves) {
     moves.push({
       type: "drop",
@@ -501,9 +505,8 @@ export function getAllLegalMoves(
   return moves;
 }
 
-export function isCheckmate(board: Board, player: Player): boolean {
+export function isCheckmate(board: Board, player: Player, hand: Hand = []): boolean {
   if (!isInCheck(board, player)) return false;
-  const hand = [];
   const allMoves = getAllLegalMoves(board, player, hand);
   return allMoves.length === 0;
 }
@@ -554,7 +557,7 @@ export function applyMove(state: GameState, move: Move): GameState {
   let winner: Player | null = null;
   let gameOverReason: string | null = null;
 
-  if (isCheckmate(newBoard, nextPlayer)) {
+  if (isCheckmate(newBoard, nextPlayer, opponentHand)) {
     gameOver = true;
     winner = state.currentPlayer;
     gameOverReason = "詰み";

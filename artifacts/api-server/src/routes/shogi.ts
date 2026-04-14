@@ -6,6 +6,27 @@ const router = Router();
 
 const LM_STUDIO_URL = process.env.LM_STUDIO_URL || "http://localhost:1234";
 
+interface BoardCell {
+  piece: string | null;
+  owner: string | null;
+}
+
+interface AiCompletionChoice {
+  message: { content: string };
+}
+
+interface AiCompletionResponse {
+  choices: AiCompletionChoice[];
+}
+
+interface AiMoveResult {
+  moveType?: string;
+  from?: { row: number; col: number } | null;
+  to?: { row: number; col: number };
+  piece?: string;
+  promote?: boolean;
+}
+
 router.post("/shogi/ai-move", async (req: Request, res: Response) => {
   try {
     const parseResult = GetShogiAiMoveBody.safeParse(req.body);
@@ -19,10 +40,10 @@ router.post("/shogi/ai-move", async (req: Request, res: Response) => {
 
     const { board, senteHand, goteHand, moveHistory } = parseResult.data;
 
-    const boardStr = board
-      .map((row: any[], rowIdx: number) =>
+    const boardStr = (board as BoardCell[][])
+      .map((row: BoardCell[], rowIdx: number) =>
         row
-          .map((cell: any, colIdx: number) => {
+          .map((cell: BoardCell, colIdx: number) => {
             if (!cell.piece) return `(${9 - colIdx},${String.fromCharCode(97 + rowIdx)}):空`;
             const ownerStr = cell.owner === "sente" ? "先手" : "後手";
             return `(${9 - colIdx},${String.fromCharCode(97 + rowIdx)}):${ownerStr}${cell.piece}`;
@@ -83,7 +104,7 @@ ${moveHistory && moveHistory.length > 0 ? `直近の手: ${moveHistory.slice(-5)
       return;
     }
 
-    const data = (await response.json()) as any;
+    const data = (await response.json()) as AiCompletionResponse;
     const content = data.choices?.[0]?.message?.content;
 
     if (!content) {
@@ -94,10 +115,10 @@ ${moveHistory && moveHistory.length > 0 ? `直近の手: ${moveHistory.slice(-5)
       return;
     }
 
-    let parsed;
+    let parsed: AiMoveResult;
     try {
       const cleanContent = content.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
-      parsed = JSON.parse(cleanContent);
+      parsed = JSON.parse(cleanContent) as AiMoveResult;
     } catch {
       logger.error({ content }, "Failed to parse AI JSON response");
       res.status(500).json({
@@ -116,11 +137,12 @@ ${moveHistory && moveHistory.length > 0 ? `直近の手: ${moveHistory.slice(-5)
     };
 
     res.json(aiMove);
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Internal server error";
     logger.error({ err: error }, "Error getting AI move");
     res.status(500).json({
       error: "server_error",
-      message: error.message || "Internal server error",
+      message,
     });
   }
 });

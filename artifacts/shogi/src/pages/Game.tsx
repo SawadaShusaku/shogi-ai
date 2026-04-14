@@ -93,16 +93,23 @@ export default function Game() {
         });
 
         if (!response.ok) {
-          const err = await response.json();
-          throw new Error(err.message || "AI error");
+          const errData = (await response.json()) as { message?: string };
+          throw new Error(errData.message || "AI error");
         }
 
-        const aiMove = await response.json();
+        const aiMove = (await response.json()) as {
+          moveType: string;
+          from?: { row: number; col: number } | null;
+          to: { row: number; col: number };
+          piece: string;
+          promote: boolean;
+        };
 
         const legalMoves = getAllLegalMoves(
           gameState.board,
           "gote",
-          gameState.goteHand
+          gameState.goteHand,
+          gameState.senteHand
         );
 
         let matchedMove: Move | null = null;
@@ -157,11 +164,13 @@ export default function Game() {
 
         const newState = applyMove(gameState, matchedMove);
         setGameState(newState);
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const errMsg = error instanceof Error ? error.message : "Unknown error";
         const legalMoves = getAllLegalMoves(
           gameState.board,
           "gote",
-          gameState.goteHand
+          gameState.goteHand,
+          gameState.senteHand
         );
         if (legalMoves.length > 0) {
           const randomIdx = Math.floor(Math.random() * legalMoves.length);
@@ -169,10 +178,10 @@ export default function Game() {
           const newState = applyMove(gameState, fallbackMove);
           setGameState(newState);
           setAiError(
-            `AI接続エラー: ${error.message}。ランダムな手を指しました。`
+            `AI接続エラー: ${errMsg}。ランダムな手を指しました。`
           );
         } else {
-          setAiError(`AI接続エラー: ${error.message}`);
+          setAiError(`AI接続エラー: ${errMsg}`);
         }
       } finally {
         setAiThinking(false);
