@@ -14,3 +14,44 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Sends the current board state to the AI and returns the next move
+ * @summary Get AI move for current board state
+ */
+export const GetShogiAiMoveBody = zod.object({
+  board: zod
+    .array(
+      zod.array(
+        zod.object({
+          piece: zod.string().nullable(),
+          owner: zod.enum(["sente", "gote"]).nullable(),
+        }),
+      ),
+    )
+    .describe("9x9 board state, each cell has piece type and owner"),
+  senteHand: zod
+    .array(zod.string())
+    .describe("Pieces captured by sente (player)"),
+  goteHand: zod.array(zod.string()).describe("Pieces captured by gote (AI)"),
+  moveHistory: zod
+    .array(zod.string())
+    .optional()
+    .describe("List of previous moves in notation"),
+});
+
+export const GetShogiAiMoveResponse = zod.object({
+  moveType: zod.enum(["move", "drop"]),
+  from: zod
+    .object({
+      row: zod.number(),
+      col: zod.number(),
+    })
+    .nullish(),
+  to: zod.object({
+    row: zod.number(),
+    col: zod.number(),
+  }),
+  piece: zod.string().describe("Piece type being moved or dropped"),
+  promote: zod.boolean().describe("Whether to promote the piece"),
+});

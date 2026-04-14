@@ -8,3 +8,61 @@
 export interface HealthStatus {
   status: string;
 }
+
+export type ShogiAiMoveRequestBoardItemItemOwner =
+  | (typeof ShogiAiMoveRequestBoardItemItemOwner)[keyof typeof ShogiAiMoveRequestBoardItemItemOwner]
+  | null;
+
+export const ShogiAiMoveRequestBoardItemItemOwner = {
+  sente: "sente",
+  gote: "gote",
+} as const;
+
+export type ShogiAiMoveRequestBoardItemItem = {
+  piece: string | null;
+  owner: ShogiAiMoveRequestBoardItemItemOwner;
+};
+
+export interface ShogiAiMoveRequest {
+  /** 9x9 board state, each cell has piece type and owner */
+  board: ShogiAiMoveRequestBoardItemItem[][];
+  /** Pieces captured by sente (player) */
+  senteHand: string[];
+  /** Pieces captured by gote (AI) */
+  goteHand: string[];
+  /** List of previous moves in notation */
+  moveHistory?: string[];
+}
+
+export type ShogiAiMoveResponseMoveType =
+  (typeof ShogiAiMoveResponseMoveType)[keyof typeof ShogiAiMoveResponseMoveType];
+
+export const ShogiAiMoveResponseMoveType = {
+  move: "move",
+  drop: "drop",
+} as const;
+
+export type ShogiAiMoveResponseFrom = {
+  row: number;
+  col: number;
+} | null;
+
+export type ShogiAiMoveResponseTo = {
+  row: number;
+  col: number;
+};
+
+export interface ShogiAiMoveResponse {
+  moveType: ShogiAiMoveResponseMoveType;
+  from?: ShogiAiMoveResponseFrom;
+  to: ShogiAiMoveResponseTo;
+  /** Piece type being moved or dropped */
+  piece: string;
+  /** Whether to promote the piece */
+  promote: boolean;
+}
+
+export interface ShogiAiError {
+  error: string;
+  message: string;
+}

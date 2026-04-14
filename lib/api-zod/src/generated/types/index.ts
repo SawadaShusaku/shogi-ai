@@ -7,3 +7,11 @@
  */
 
 export * from "./healthStatus";
+export * from "./shogiAiError";
+export * from "./shogiAiMoveRequest";
+export * from "./shogiAiMoveRequestBoardItemItem";
+export * from "./shogiAiMoveRequestBoardItemItemOwner";
+export * from "./shogiAiMoveResponse";
+export * from "./shogiAiMoveResponseFrom";
+export * from "./shogiAiMoveResponseMoveType";
+export * from "./shogiAiMoveResponseTo";

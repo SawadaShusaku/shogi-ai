@@ -5,18 +5,26 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  HealthStatus,
+  ShogiAiError,
+  ShogiAiMoveRequest,
+  ShogiAiMoveResponse,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +107,90 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Sends the current board state to the AI and returns the next move
+ * @summary Get AI move for current board state
+ */
+export const getGetShogiAiMoveUrl = () => {
+  return `/api/shogi/ai-move`;
+};
+
+export const getShogiAiMove = async (
+  shogiAiMoveRequest: ShogiAiMoveRequest,
+  options?: RequestInit,
+): Promise<ShogiAiMoveResponse> => {
+  return customFetch<ShogiAiMoveResponse>(getGetShogiAiMoveUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(shogiAiMoveRequest),
+  });
+};
+
+export const getGetShogiAiMoveMutationOptions = <
+  TError = ErrorType<ShogiAiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getShogiAiMove>>,
+    TError,
+    { data: BodyType<ShogiAiMoveRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getShogiAiMove>>,
+  TError,
+  { data: BodyType<ShogiAiMoveRequest> },
+  TContext
+> => {
+  const mutationKey = ["getShogiAiMove"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getShogiAiMove>>,
+    { data: BodyType<ShogiAiMoveRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getShogiAiMove(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetShogiAiMoveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getShogiAiMove>>
+>;
+export type GetShogiAiMoveMutationBody = BodyType<ShogiAiMoveRequest>;
+export type GetShogiAiMoveMutationError = ErrorType<ShogiAiError>;
+
+/**
+ * @summary Get AI move for current board state
+ */
+export const useGetShogiAiMove = <
+  TError = ErrorType<ShogiAiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getShogiAiMove>>,
+    TError,
+    { data: BodyType<ShogiAiMoveRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof getShogiAiMove>>,
+  TError,
+  { data: BodyType<ShogiAiMoveRequest> },
+  TContext
+> => {
+  return useMutation(getGetShogiAiMoveMutationOptions(options));
+};

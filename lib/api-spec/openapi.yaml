@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: shogi
+    description: Shogi game operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /shogi/ai-move:
+    post:
+      operationId: getShogiAiMove
+      tags: [shogi]
+      summary: Get AI move for current board state
+      description: Sends the current board state to the AI and returns the next move
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShogiAiMoveRequest"
+      responses:
+        "200":
+          description: AI move response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShogiAiMoveResponse"
+        "500":
+          description: AI error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShogiAiError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +60,91 @@ components:
           type: string
       required:
         - status
-
+    ShogiAiMoveRequest:
+      type: object
+      properties:
+        board:
+          type: array
+          items:
+            type: array
+            items:
+              type: object
+              properties:
+                piece:
+                  type: string
+                  nullable: true
+                owner:
+                  type: string
+                  nullable: true
+                  enum: [sente, gote]
+              required:
+                - piece
+                - owner
+          description: 9x9 board state, each cell has piece type and owner
+        senteHand:
+          type: array
+          items:
+            type: string
+          description: Pieces captured by sente (player)
+        goteHand:
+          type: array
+          items:
+            type: string
+          description: Pieces captured by gote (AI)
+        moveHistory:
+          type: array
+          items:
+            type: string
+          description: List of previous moves in notation
+      required:
+        - board
+        - senteHand
+        - goteHand
+    ShogiAiMoveResponse:
+      type: object
+      properties:
+        moveType:
+          type: string
+          enum: [move, drop]
+        from:
+          type: object
+          properties:
+            row:
+              type: integer
+            col:
+              type: integer
+          required:
+            - row
+            - col
+          nullable: true
+        to:
+          type: object
+          properties:
+            row:
+              type: integer
+            col:
+              type: integer
+          required:
+            - row
+            - col
+        piece:
+          type: string
+          description: Piece type being moved or dropped
+        promote:
+          type: boolean
+          description: Whether to promote the piece
+      required:
+        - moveType
+        - to
+        - piece
+        - promote
+    ShogiAiError:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+        - message
