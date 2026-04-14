@@ -97,13 +97,23 @@ export default function Game() {
           throw new Error(errData.message || "AI error");
         }
 
-        const aiMove = (await response.json()) as {
-          moveType: string;
+        const rawAiMove = await response.json();
+        const aiMove = rawAiMove as {
+          moveType?: string;
           from?: { row: number; col: number } | null;
-          to: { row: number; col: number };
-          piece: string;
-          promote: boolean;
+          to?: { row: number; col: number };
+          piece?: string;
+          promote?: boolean;
         };
+
+        if (
+          !aiMove.to ||
+          typeof aiMove.to.row !== "number" ||
+          typeof aiMove.to.col !== "number" ||
+          !aiMove.piece
+        ) {
+          throw new Error("AI returned malformed move data");
+        }
 
         setGameState((prev) => {
           const legalMoves = getAllLegalMoves(

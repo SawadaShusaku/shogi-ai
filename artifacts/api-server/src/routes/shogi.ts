@@ -10,12 +10,53 @@ interface BoardCell {
   owner: string | null;
 }
 
-interface AiMoveResult {
-  moveType?: string;
-  from?: { row: number; col: number } | null;
-  to?: { row: number; col: number };
-  piece?: string;
-  promote?: boolean;
+const VALID_PIECES = [
+  "king", "rook", "bishop", "gold", "silver", "knight", "lance", "pawn",
+  "promoted_rook", "promoted_bishop", "promoted_silver", "promoted_knight",
+  "promoted_lance", "promoted_pawn",
+];
+
+function isValidCoord(v: unknown): v is { row: number; col: number } {
+  if (typeof v !== "object" || v === null) return false;
+  const obj = v as Record<string, unknown>;
+  return (
+    typeof obj.row === "number" &&
+    typeof obj.col === "number" &&
+    Number.isInteger(obj.row) &&
+    Number.isInteger(obj.col) &&
+    obj.row >= 0 && obj.row <= 8 &&
+    obj.col >= 0 && obj.col <= 8
+  );
+}
+
+function validateAiMove(raw: unknown): {
+  moveType: string;
+  from: { row: number; col: number } | null;
+  to: { row: number; col: number };
+  piece: string;
+  promote: boolean;
+} | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const obj = raw as Record<string, unknown>;
+
+  const moveType = obj.moveType === "drop" ? "drop" : "move";
+  if (!isValidCoord(obj.to)) return null;
+  const piece = typeof obj.piece === "string" && VALID_PIECES.includes(obj.piece) ? obj.piece : null;
+  if (!piece) return null;
+
+  let from: { row: number; col: number } | null = null;
+  if (moveType === "move") {
+    if (!isValidCoord(obj.from)) return null;
+    from = obj.from as { row: number; col: number };
+  }
+
+  return {
+    moveType,
+    from,
+    to: obj.to as { row: number; col: number },
+    piece,
+    promote: typeof obj.promote === "boolean" ? obj.promote : false,
+  };
 }
 
 router.post("/shogi/ai-move", async (req: Request, res: Response) => {
@@ -92,10 +133,10 @@ ${moveHistory && moveHistory.length > 0 ? `直近の手: ${moveHistory.slice(-5)
       return;
     }
 
-    let parsed: AiMoveResult;
+    let rawParsed: unknown;
     try {
       const cleanContent = content.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
-      parsed = JSON.parse(cleanContent) as AiMoveResult;
+      rawParsed = JSON.parse(cleanContent);
     } catch {
       logger.error({ content }, "Failed to parse AI JSON response");
       res.status(500).json({
@@ -105,13 +146,15 @@ ${moveHistory && moveHistory.length > 0 ? `直近の手: ${moveHistory.slice(-5)
       return;
     }
 
-    const aiMove = {
-      moveType: parsed.moveType || "move",
-      from: parsed.from || null,
-      to: parsed.to,
-      piece: parsed.piece,
-      promote: parsed.promote || false,
-    };
+    const aiMove = validateAiMove(rawParsed);
+    if (!aiMove) {
+      logger.error({ rawParsed }, "AI returned malformed move data");
+      res.status(500).json({
+        error: "parse_error",
+        message: "AI returned malformed move data",
+      });
+      return;
+    }
 
     res.json(aiMove);
   } catch (error: unknown) {
