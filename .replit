@@ -30,3 +30,8 @@ externalPort = 80
 [[ports]]
 localPort = 22929
 externalPort = 3000
+
+[userenv]
+
+[userenv.shared]
+LM_STUDIO_URL = "https://tail281dc9.ts.net"
