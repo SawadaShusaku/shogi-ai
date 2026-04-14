@@ -97,23 +97,26 @@ export default function Game() {
           throw new Error(errData.message || "AI error");
         }
 
-        const rawAiMove = await response.json();
-        const aiMove = rawAiMove as {
-          moveType?: string;
-          from?: { row: number; col: number } | null;
-          to?: { row: number; col: number };
-          piece?: string;
-          promote?: boolean;
-        };
+        const rawAiMove = (await response.json()) as Record<string, unknown>;
+        const rawTo = rawAiMove.to as { row?: unknown; col?: unknown } | undefined;
+        const rawFrom = rawAiMove.from as { row?: unknown; col?: unknown } | null | undefined;
 
         if (
-          !aiMove.to ||
-          typeof aiMove.to.row !== "number" ||
-          typeof aiMove.to.col !== "number" ||
-          !aiMove.piece
+          !rawTo ||
+          typeof rawTo.row !== "number" ||
+          typeof rawTo.col !== "number" ||
+          typeof rawAiMove.piece !== "string"
         ) {
           throw new Error("AI returned malformed move data");
         }
+
+        const aiTo = { row: rawTo.row, col: rawTo.col };
+        const aiFrom = rawFrom && typeof rawFrom.row === "number" && typeof rawFrom.col === "number"
+          ? { row: rawFrom.row, col: rawFrom.col }
+          : null;
+        const aiPiece = rawAiMove.piece as string;
+        const aiMoveType = rawAiMove.moveType === "drop" ? "drop" : "move";
+        const aiPromote = typeof rawAiMove.promote === "boolean" ? rawAiMove.promote : false;
 
         setGameState((prev) => {
           const legalMoves = getAllLegalMoves(
@@ -125,33 +128,33 @@ export default function Game() {
 
           let matchedMove: Move | null = null;
 
-          if (aiMove.moveType === "drop") {
+          if (aiMoveType === "drop") {
             matchedMove = legalMoves.find(
               (m) =>
                 m.type === "drop" &&
-                m.piece === aiMove.piece &&
-                m.to.row === aiMove.to.row &&
-                m.to.col === aiMove.to.col
+                m.piece === aiPiece &&
+                m.to.row === aiTo.row &&
+                m.to.col === aiTo.col
             ) ?? null;
           } else {
             matchedMove = legalMoves.find(
               (m) =>
                 m.type === "move" &&
-                m.from?.row === aiMove.from?.row &&
-                m.from?.col === aiMove.from?.col &&
-                m.to.row === aiMove.to.row &&
-                m.to.col === aiMove.to.col &&
-                m.promote === aiMove.promote
+                m.from?.row === aiFrom?.row &&
+                m.from?.col === aiFrom?.col &&
+                m.to.row === aiTo.row &&
+                m.to.col === aiTo.col &&
+                m.promote === aiPromote
             ) ?? null;
 
-            if (!matchedMove && aiMove.from) {
+            if (!matchedMove && aiFrom) {
               matchedMove = legalMoves.find(
                 (m) =>
                   m.type === "move" &&
-                  m.from?.row === aiMove.from?.row &&
-                  m.from?.col === aiMove.from?.col &&
-                  m.to.row === aiMove.to.row &&
-                  m.to.col === aiMove.to.col
+                  m.from?.row === aiFrom.row &&
+                  m.from?.col === aiFrom.col &&
+                  m.to.row === aiTo.row &&
+                  m.to.col === aiTo.col
               ) ?? null;
             }
           }
