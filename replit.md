@@ -15,20 +15,22 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
+- **AI**: Gemini (via Replit AI Integrations, `@workspace/integrations-gemini-ai`)
 
 ## Artifacts
 
 ### Shogi Game (`artifacts/shogi`)
 - React + Vite web app for playing Shogi (Japanese chess) against AI
 - Full Shogi game engine with all piece movement rules, captures, drops, promotion, check/checkmate detection
-- AI opponent powered by LM Studio local server (gemma-4-31b) via JSON API
+- AI opponent powered by Gemini 2.5 Flash via Replit AI Integrations (no API key needed)
 - Features: 9x9 board, kanji pieces, captured piece drops, promotion dialog, game clock (10min), move history
-- Backend API route proxies requests to LM Studio at localhost:1234
+- Vite dev proxy forwards `/api` requests to API server on port 8080
 - Falls back to random legal moves if AI is unavailable or returns invalid move
 
 ### API Server (`artifacts/api-server`)
-- Express 5 backend with Shogi AI proxy endpoint (`POST /api/shogi/ai-move`)
-- Sends board state as JSON to LM Studio, parses AI response
+- Express 5 backend with Shogi AI endpoint (`POST /api/shogi/ai-move`)
+- Uses `@workspace/integrations-gemini-ai` to call Gemini for move generation
+- Sends board state as structured prompt, receives JSON move response
 
 ## Key Commands
 

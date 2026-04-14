@@ -1,22 +1,13 @@
 import { Router, type Request, type Response } from "express";
 import { GetShogiAiMoveBody } from "@workspace/api-zod";
+import { ai } from "@workspace/integrations-gemini-ai";
 import { logger } from "../lib/logger";
 
 const router = Router();
 
-const LM_STUDIO_URL = process.env.LM_STUDIO_URL || "http://localhost:1234";
-
 interface BoardCell {
   piece: string | null;
   owner: string | null;
-}
-
-interface AiCompletionChoice {
-  message: { content: string };
-}
-
-interface AiCompletionResponse {
-  choices: AiCompletionChoice[];
 }
 
 interface AiMoveResult {
@@ -75,37 +66,23 @@ ${moveHistory && moveHistory.length > 0 ? `直近の手: ${moveHistory.slice(-5)
 後手の駒を動かしてください。駒を打つ場合はmoveTypeを"drop"にし、持ち駒から選んでください。
 合法手のみを指してください。`;
 
-    const response = await fetch(`${LM_STUDIO_URL}/v1/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "google/gemma-4-31b",
-        messages: [
-          {
-            role: "system",
-            content:
-              "あなたは将棋AIです。JSON形式でのみ応答してください。余計なテキストは含めないでください。",
-          },
-          { role: "user", content: prompt },
-        ],
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: prompt }],
+        },
+      ],
+      config: {
+        systemInstruction: "あなたは将棋AIです。JSON形式でのみ応答してください。余計なテキストは含めないでください。",
         temperature: 0.3,
-        max_tokens: 200,
-        response_format: { type: "json_object" },
-      }),
+        maxOutputTokens: 8192,
+        responseMimeType: "application/json",
+      },
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      logger.error({ status: response.status, body: errText }, "LM Studio API error");
-      res.status(500).json({
-        error: "ai_error",
-        message: `LM Studio returned ${response.status}`,
-      });
-      return;
-    }
-
-    const data = (await response.json()) as AiCompletionResponse;
-    const content = data.choices?.[0]?.message?.content;
+    const content = response.text;
 
     if (!content) {
       res.status(500).json({

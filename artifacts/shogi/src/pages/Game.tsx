@@ -105,84 +105,89 @@ export default function Game() {
           promote: boolean;
         };
 
-        const legalMoves = getAllLegalMoves(
-          gameState.board,
-          "gote",
-          gameState.goteHand,
-          gameState.senteHand
-        );
+        setGameState((prev) => {
+          const legalMoves = getAllLegalMoves(
+            prev.board,
+            "gote",
+            prev.goteHand,
+            prev.senteHand
+          );
 
-        let matchedMove: Move | null = null;
+          let matchedMove: Move | null = null;
 
-        if (aiMove.moveType === "drop") {
-          matchedMove = legalMoves.find(
-            (m) =>
-              m.type === "drop" &&
-              m.piece === aiMove.piece &&
-              m.to.row === aiMove.to.row &&
-              m.to.col === aiMove.to.col
-          ) ?? null;
-        } else {
-          matchedMove = legalMoves.find(
-            (m) =>
-              m.type === "move" &&
-              m.from?.row === aiMove.from?.row &&
-              m.from?.col === aiMove.from?.col &&
-              m.to.row === aiMove.to.row &&
-              m.to.col === aiMove.to.col &&
-              m.promote === aiMove.promote
-          ) ?? null;
-
-          if (!matchedMove && aiMove.from) {
+          if (aiMove.moveType === "drop") {
+            matchedMove = legalMoves.find(
+              (m) =>
+                m.type === "drop" &&
+                m.piece === aiMove.piece &&
+                m.to.row === aiMove.to.row &&
+                m.to.col === aiMove.to.col
+            ) ?? null;
+          } else {
             matchedMove = legalMoves.find(
               (m) =>
                 m.type === "move" &&
                 m.from?.row === aiMove.from?.row &&
                 m.from?.col === aiMove.from?.col &&
                 m.to.row === aiMove.to.row &&
-                m.to.col === aiMove.to.col
+                m.to.col === aiMove.to.col &&
+                m.promote === aiMove.promote
             ) ?? null;
-          }
-        }
 
-        if (!matchedMove) {
-          if (legalMoves.length > 0) {
-            const randomIdx = Math.floor(Math.random() * legalMoves.length);
-            matchedMove = legalMoves[randomIdx];
-            setAiError("AIの手が不正だったため、ランダムな手を指しました");
-          } else {
-            setGameState((prev) => ({
-              ...prev,
-              gameOver: true,
-              winner: "sente",
-              gameOverReason: "AIの合法手なし",
-            }));
-            setAiThinking(false);
-            return;
+            if (!matchedMove && aiMove.from) {
+              matchedMove = legalMoves.find(
+                (m) =>
+                  m.type === "move" &&
+                  m.from?.row === aiMove.from?.row &&
+                  m.from?.col === aiMove.from?.col &&
+                  m.to.row === aiMove.to.row &&
+                  m.to.col === aiMove.to.col
+              ) ?? null;
+            }
           }
-        }
 
-        const newState = applyMove(gameState, matchedMove);
-        setGameState(newState);
+          if (!matchedMove) {
+            if (legalMoves.length > 0) {
+              const randomIdx = Math.floor(Math.random() * legalMoves.length);
+              matchedMove = legalMoves[randomIdx];
+              setAiError("AIの手が不正だったため、ランダムな手を指しました");
+            } else {
+              return {
+                ...prev,
+                gameOver: true,
+                winner: "sente" as const,
+                gameOverReason: "AIの合法手なし",
+              };
+            }
+          }
+
+          return applyMove(prev, matchedMove);
+        });
       } catch (error: unknown) {
         const errMsg = error instanceof Error ? error.message : "Unknown error";
-        const legalMoves = getAllLegalMoves(
-          gameState.board,
-          "gote",
-          gameState.goteHand,
-          gameState.senteHand
-        );
-        if (legalMoves.length > 0) {
-          const randomIdx = Math.floor(Math.random() * legalMoves.length);
-          const fallbackMove = legalMoves[randomIdx];
-          const newState = applyMove(gameState, fallbackMove);
-          setGameState(newState);
-          setAiError(
-            `AI接続エラー: ${errMsg}。ランダムな手を指しました。`
+        setGameState((prev) => {
+          const legalMoves = getAllLegalMoves(
+            prev.board,
+            "gote",
+            prev.goteHand,
+            prev.senteHand
           );
-        } else {
+          if (legalMoves.length > 0) {
+            const randomIdx = Math.floor(Math.random() * legalMoves.length);
+            const fallbackMove = legalMoves[randomIdx];
+            setAiError(
+              `AI接続エラー: ${errMsg}。ランダムな手を指しました。`
+            );
+            return applyMove(prev, fallbackMove);
+          }
           setAiError(`AI接続エラー: ${errMsg}`);
-        }
+          return {
+            ...prev,
+            gameOver: true,
+            winner: "sente" as const,
+            gameOverReason: "AIの合法手なし",
+          };
+        });
       } finally {
         setAiThinking(false);
       }
