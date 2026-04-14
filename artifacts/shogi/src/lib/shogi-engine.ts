@@ -441,7 +441,8 @@ export function getDropMoves(
           if (isInCheck(testBoard, player)) continue;
 
           const opponent: Player = player === "sente" ? "gote" : "sente";
-          if (isInCheck(testBoard, opponent) && isCheckmate(testBoard, opponent, opponentHandForPawnMate)) continue;
+          const handAfterDrop = hand.filter((_, i) => i !== hand.indexOf("pawn"));
+          if (isInCheck(testBoard, opponent) && isCheckmate(testBoard, opponent, opponentHandForPawnMate, handAfterDrop)) continue;
         } else {
           if (piece === "lance") {
             if ((player === "sente" && r === 0) || (player === "gote" && r === 8)) continue;
@@ -505,15 +506,15 @@ export function getAllLegalMoves(
   return moves;
 }
 
-export function isCheckmate(board: Board, player: Player, hand: Hand = []): boolean {
+export function isCheckmate(board: Board, player: Player, hand: Hand = [], opponentHand: Hand = []): boolean {
   if (!isInCheck(board, player)) return false;
-  const allMoves = getAllLegalMoves(board, player, hand);
+  const allMoves = getAllLegalMoves(board, player, hand, opponentHand);
   return allMoves.length === 0;
 }
 
-export function isStalemate(board: Board, player: Player, hand: Hand): boolean {
+export function isStalemate(board: Board, player: Player, hand: Hand, opponentHand: Hand = []): boolean {
   if (isInCheck(board, player)) return false;
-  const allMoves = getAllLegalMoves(board, player, hand);
+  const allMoves = getAllLegalMoves(board, player, hand, opponentHand);
   return allMoves.length === 0;
 }
 
@@ -551,17 +552,18 @@ export function applyMove(state: GameState, move: Move): GameState {
   }
 
   const nextPlayer: Player = state.currentPlayer === "sente" ? "gote" : "sente";
-  const opponentHand = nextPlayer === "sente" ? newSenteHand : newGoteHand;
+  const nextPlayerHand = nextPlayer === "sente" ? newSenteHand : newGoteHand;
+  const currentPlayerHand = state.currentPlayer === "sente" ? newSenteHand : newGoteHand;
 
   let gameOver = false;
   let winner: Player | null = null;
   let gameOverReason: string | null = null;
 
-  if (isCheckmate(newBoard, nextPlayer, opponentHand)) {
+  if (isCheckmate(newBoard, nextPlayer, nextPlayerHand, currentPlayerHand)) {
     gameOver = true;
     winner = state.currentPlayer;
     gameOverReason = "詰み";
-  } else if (isStalemate(newBoard, nextPlayer, opponentHand)) {
+  } else if (isStalemate(newBoard, nextPlayer, nextPlayerHand, currentPlayerHand)) {
     gameOver = true;
     winner = state.currentPlayer;
     gameOverReason = "ステイルメイト";
