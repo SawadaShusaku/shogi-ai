@@ -59,7 +59,8 @@ export default function ShogiBoard({
       if (showPromoteDialog) return;
 
       if (selectedHandPiece) {
-        const dropMoves = getDropMoves(board, "sente", hand);
+        const opponentHand = currentPlayer === "sente" ? goteHand : senteHand;
+        const dropMoves = getDropMoves(board, "sente", hand, opponentHand);
         const isValidDrop = dropMoves.some(
           (d) =>
             d.piece === selectedHandPiece && d.to.row === row && d.to.col === col
@@ -158,11 +159,12 @@ export default function ShogiBoard({
       }
       setSelectedPiece(null);
       setSelectedHandPiece(piece);
-      const drops = getDropMoves(board, "sente", hand);
+      const opponentHand = currentPlayer === "sente" ? goteHand : senteHand;
+      const drops = getDropMoves(board, "sente", hand, opponentHand);
       const filtered = drops.filter((d) => d.piece === piece);
       setValidTargets(filtered.map((d) => ({ to: d.to, promote: false })));
     },
-    [board, disabled, currentPlayer, hand, selectedHandPiece]
+    [board, disabled, currentPlayer, hand, senteHand, goteHand, selectedHandPiece]
   );
 
   const handlePromoteChoice = useCallback(
